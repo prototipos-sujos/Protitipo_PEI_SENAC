@@ -261,77 +261,170 @@ export function PEIContent({ alunoId }: PEIContentProps) {
     if (format === 'pdf') {
       const doc = new jsPDF()
       const pageWidth = doc.internal.pageSize.getWidth()
-      const margin = 20
+      const pageHeight = doc.internal.pageSize.getHeight()
+      const margin = 15
       const contentWidth = pageWidth - margin * 2
-      let yPos = 20
+      let yPos = 15
 
-      // Helper para adicionar texto com quebra de linha
-      const addText = (text: string, fontSize: number, isBold: boolean = false, color: [number, number, number] = [0, 0, 0]) => {
-        doc.setFontSize(fontSize)
-        doc.setFont('helvetica', isBold ? 'bold' : 'normal')
-        doc.setTextColor(...color)
-        const lines = doc.splitTextToSize(text, contentWidth)
-        
-        lines.forEach((line: string) => {
-          if (yPos > 270) {
-            doc.addPage()
-            yPos = 20
-          }
-          doc.text(line, margin, yPos)
-          yPos += fontSize * 0.5
-        })
-        yPos += 3
+      // Funcao helper para verificar e adicionar nova pagina
+      const checkPageBreak = (height: number) => {
+        if (yPos + height > pageHeight - 20) {
+          doc.addPage()
+          yPos = 15
+          return true
+        }
+        return false
       }
 
-      // Cabeçalho
+      // Funcao helper para desenhar caixa com borda arredondada
+      const drawRoundedBox = (x: number, y: number, w: number, h: number, r: number, fillColor?: [number, number, number], borderColor?: [number, number, number]) => {
+        if (fillColor) {
+          doc.setFillColor(...fillColor)
+          doc.roundedRect(x, y, w, h, r, r, 'F')
+        }
+        if (borderColor) {
+          doc.setDrawColor(...borderColor)
+          doc.setLineWidth(0.3)
+          doc.roundedRect(x, y, w, h, r, r, 'S')
+        }
+      }
+
+      // ========== CABECALHO ==========
+      // Fundo azul do cabecalho
       doc.setFillColor(30, 91, 168)
-      doc.rect(0, 0, pageWidth, 35, 'F')
+      doc.rect(0, 0, pageWidth, 40, 'F')
+      
+      // Texto SENAC
       doc.setTextColor(255, 255, 255)
-      doc.setFontSize(18)
+      doc.setFontSize(24)
       doc.setFont('helvetica', 'bold')
-      doc.text('SENAC ACRE', pageWidth / 2, 15, { align: 'center' })
-      doc.setFontSize(12)
-      doc.text('Plano de Ensino Individualizado - PEI', pageWidth / 2, 25, { align: 'center' })
-      yPos = 45
+      doc.text('SENAC', pageWidth / 2, 18, { align: 'center' })
+      
+      // Subtitulo
+      doc.setFontSize(14)
+      doc.setFont('helvetica', 'normal')
+      doc.text('Plano de Ensino Individualizado - PEI', pageWidth / 2, 28, { align: 'center' })
+      
+      // Local
+      doc.setFontSize(10)
+      doc.text('SENAC Acre', pageWidth / 2, 35, { align: 'center' })
+      
+      yPos = 50
 
-      // Dados do Aluno
-      doc.setFillColor(240, 240, 240)
-      doc.rect(margin, yPos - 5, contentWidth, 45, 'F')
-      addText('DADOS DO ALUNO', 12, true, [30, 91, 168])
-      yPos += 2
-      addText(`Nome: ${aluno?.nome}`, 10, false)
-      addText(`Curso: ${aluno?.curso}`, 10, false)
-      addText(`Diagnóstico: ${aluno?.diagnostico}  |  CID: ${aluno?.cid}`, 10, false)
-      addText(`Turma: ${aluno?.turma}  |  Turno: ${aluno?.turno}`, 10, false)
+      // ========== DADOS DO ALUNO ==========
+      // Caixa cinza de fundo
+      drawRoundedBox(margin, yPos, contentWidth, 35, 3, [248, 248, 248], [220, 220, 220])
+      
+      yPos += 5
+      doc.setTextColor(30, 91, 168)
+      doc.setFontSize(11)
+      doc.setFont('helvetica', 'bold')
+      doc.text('DADOS DO ALUNO', margin + 5, yPos + 4)
+      
       yPos += 10
+      doc.setTextColor(60, 60, 60)
+      doc.setFontSize(9)
+      doc.setFont('helvetica', 'normal')
+      
+      // Duas colunas de dados
+      const col1X = margin + 5
+      const col2X = pageWidth / 2 + 5
+      
+      doc.setFont('helvetica', 'bold')
+      doc.text('Nome:', col1X, yPos)
+      doc.setFont('helvetica', 'normal')
+      doc.text(` ${aluno?.nome || ''}`, col1X + 15, yPos)
+      
+      doc.setFont('helvetica', 'bold')
+      doc.text('Curso:', col2X, yPos)
+      doc.setFont('helvetica', 'normal')
+      doc.text(` ${aluno?.curso || ''}`, col2X + 15, yPos)
+      
+      yPos += 6
+      doc.setFont('helvetica', 'bold')
+      doc.text('Diagnóstico:', col1X, yPos)
+      doc.setFont('helvetica', 'normal')
+      doc.text(` ${aluno?.diagnostico || ''}`, col1X + 25, yPos)
+      
+      doc.setFont('helvetica', 'bold')
+      doc.text('CID:', col2X, yPos)
+      doc.setFont('helvetica', 'normal')
+      doc.text(` ${aluno?.cid || ''}`, col2X + 10, yPos)
+      
+      yPos += 15
 
-      // Seções do PEI
+      // ========== SECOES DO PEI ==========
       const sections = [
         { title: '1. DIAGNÓSTICO INICIAL', content: peiDocument.diagnosticoInicial },
-        { title: '2. METAS E OBJETIVOS', content: peiDocument.metasObjetivos },
-        { title: '3. ADAPTAÇÕES CURRICULARES', content: peiDocument.adaptacoesCurriculares },
+        { title: '2. METAS E OBJETIVOS PARA O CURSO TÉCNICO', content: peiDocument.metasObjetivos },
+        { title: '3. ADAPTAÇÕES CURRICULARES E METODOLÓGICAS', content: peiDocument.adaptacoesCurriculares },
         { title: '4. RECURSOS NECESSÁRIOS', content: peiDocument.recursosNecessarios },
         { title: '5. AVALIAÇÃO E ACOMPANHAMENTO', content: peiDocument.avaliacaoAcompanhamento },
       ]
 
       sections.forEach(section => {
-        if (yPos > 240) {
-          doc.addPage()
-          yPos = 20
+        // Estima altura necessaria para a secao
+        doc.setFontSize(9)
+        const contentText = section.content || 'Aguardando preenchimento pela entrevista...'
+        const lines = doc.splitTextToSize(contentText, contentWidth - 14)
+        const sectionHeight = 12 + (lines.length * 4) + 8
+        
+        checkPageBreak(sectionHeight)
+        
+        // Titulo da secao
+        doc.setTextColor(50, 50, 50)
+        doc.setFontSize(10)
+        doc.setFont('helvetica', 'bold')
+        doc.text(section.title, margin, yPos + 5)
+        
+        yPos += 8
+        
+        // Caixa de conteudo com borda colorida
+        const boxHeight = (lines.length * 4) + 8
+        if (section.content) {
+          // Verde quando preenchido
+          drawRoundedBox(margin, yPos, contentWidth, boxHeight, 2, [240, 253, 244], [187, 247, 208])
+        } else {
+          // Cinza quando vazio
+          drawRoundedBox(margin, yPos, contentWidth, boxHeight, 2, [250, 250, 250], [229, 229, 229])
         }
-        addText(section.title, 11, true, [30, 91, 168])
-        addText(section.content || 'Não preenchido', 9, false)
-        yPos += 5
+        
+        // Conteudo
+        doc.setFontSize(9)
+        doc.setFont('helvetica', 'normal')
+        if (section.content) {
+          doc.setTextColor(55, 65, 81)
+        } else {
+          doc.setTextColor(156, 163, 175)
+          doc.setFont('helvetica', 'italic')
+        }
+        
+        let textY = yPos + 5
+        lines.forEach((line: string) => {
+          doc.text(line, margin + 5, textY)
+          textY += 4
+        })
+        
+        yPos += boxHeight + 8
       })
 
-      // Rodapé
+      // ========== RODAPE ==========
       const totalPages = doc.internal.pages.length - 1
       for (let i = 1; i <= totalPages; i++) {
         doc.setPage(i)
+        
+        // Linha separadora
+        doc.setDrawColor(200, 200, 200)
+        doc.setLineWidth(0.2)
+        doc.line(margin, pageHeight - 15, pageWidth - margin, pageHeight - 15)
+        
+        // Texto do rodape
         doc.setFontSize(8)
         doc.setTextColor(128, 128, 128)
-        doc.text(`Documento gerado pelo Sistema PEI - SENAC Acre | ${new Date().toLocaleDateString('pt-BR')}`, margin, 285)
-        doc.text(`Página ${i} de ${totalPages}`, pageWidth - margin, 285, { align: 'right' })
+        doc.setFont('helvetica', 'normal')
+        doc.text('Documento gerado automaticamente pelo Sistema PEI - SENAC Acre', pageWidth / 2, pageHeight - 10, { align: 'center' })
+        doc.text(`Data: ${new Date().toLocaleDateString('pt-BR')}`, margin, pageHeight - 10)
+        doc.text(`Página ${i} de ${totalPages}`, pageWidth - margin, pageHeight - 10, { align: 'right' })
       }
 
       doc.save(`relatorio-pei-${aluno?.nome.toLowerCase().replace(/\s+/g, '-')}.pdf`)
